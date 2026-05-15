@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diffie-Hellman Key Exchange</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@300;400;500&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cream:#F2EBD9;--paper:#FBF7EF;--gold:#B8860B;--gold-light:#D4AC3A;
+  --gold-pale:#EDD98A;--brown:#2C1A0E;--mid:#5C3D1E;--sage:#4A6741;
+  --locked:#B22222;--unlocked:#2E7D32;--ink:#1A0F08;--muted:#6B5744;
+  --eve:#4A0E2C;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;background:var(--brown);}
+body{font-family:'Lato',sans-serif;color:var(--ink);}
+
+.page{display:none;height:100vh;overflow-y:auto;background:var(--cream);}
+.page.active{display:block;animation:fadeIn 0.4s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+/* NAV */
+.nav-dots{position:fixed;right:1.3rem;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:0.8rem;z-index:9999;}
+.nav-dot{width:11px;height:11px;border-radius:50%;background:rgba(242,235,217,0.25);border:2px solid var(--gold-light);cursor:pointer;transition:all 0.2s;position:relative;}
+.nav-dot::after{content:attr(data-label);position:absolute;right:1.8rem;top:50%;transform:translateY(-50%);background:var(--brown);color:var(--gold-light);font-family:'IBM Plex Mono',monospace;font-size:0.6rem;letter-spacing:0.15em;padding:0.2rem 0.5rem;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+.nav-dot:hover::after{opacity:1;}
+.nav-dot.active{background:var(--gold);transform:scale(1.35);}
+.nav-dot:hover{background:var(--gold-light);}
+
+.page-nav{display:flex;justify-content:space-between;align-items:center;padding:1.2rem 3rem;border-top:1px solid var(--gold-pale);}
+.nav-btn{background:transparent;border:1.5px solid var(--mid);color:var(--mid);padding:0.65rem 1.8rem;font-family:'IBM Plex Mono',monospace;font-size:0.78rem;letter-spacing:0.18em;text-transform:uppercase;cursor:pointer;transition:all 0.2s;}
+.nav-btn:hover{background:var(--brown);color:var(--cream);border-color:var(--brown);}
+.nav-btn.primary{background:var(--brown);color:var(--cream);border-color:var(--brown);}
+.nav-btn.primary:hover{background:var(--mid);}
+.nav-btn:disabled{opacity:0.25;cursor:default;pointer-events:none;}
+.page-indicator{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--muted);letter-spacing:0.2em;}
+
+h1{font-family:'Playfair Display',serif;font-size:clamp(2.2rem,5vw,3.8rem);font-weight:700;color:var(--brown);line-height:1.15;}
+h1 em{font-style:italic;color:var(--gold);}
+h2{font-family:'Playfair Display',serif;font-size:2.1rem;font-weight:600;color:var(--brown);margin-bottom:1.2rem;}
+h3{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:600;color:var(--mid);margin-bottom:0.7rem;}
+p{font-size:1.1rem;line-height:1.8;color:var(--ink);font-weight:300;}
+.section-tag{font-family:'IBM Plex Mono',monospace;font-size:0.78rem;letter-spacing:0.35em;text-transform:uppercase;color:var(--gold);margin-bottom:0.4rem;}
+.ornament{color:var(--gold);font-size:1rem;letter-spacing:0.6rem;}
+.page-inner{max-width:880px;margin:0 auto;padding:3rem;}
+hr.div{border:none;border-top:1px solid var(--gold-pale);margin:2rem 0;}
+.concept-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:1.5rem 0;}
+.concept-card{background:var(--paper);border:1px solid var(--gold-pale);border-top:3px solid var(--gold);padding:1.3rem;}
+.concept-card h3{font-size:1.15rem;margin-bottom:0.4rem;}
+.concept-card p{font-size:0.98rem;}
+.fblock{background:var(--brown);color:var(--cream);padding:1.3rem 1.7rem;margin:1.3rem 0;font-family:'IBM Plex Mono',monospace;font-size:1rem;line-height:2;border-left:4px solid var(--gold);}
+.fblock .g{color:var(--gold-light);}
+.callout{background:#FFF8EC;border:1px solid var(--gold-pale);border-left:4px solid var(--gold);padding:1.2rem 1.5rem;margin:1.3rem 0;font-size:1.05rem;line-height:1.75;color:var(--mid);}
+.steps-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--gold-pale);border:1px solid var(--gold-pale);margin:1.5rem 0;}
+.step-cell{background:var(--paper);padding:1.3rem 1rem;text-align:center;}
+.step-num{font-family:'IBM Plex Mono',monospace;font-size:0.72rem;letter-spacing:0.25em;color:var(--gold);text-transform:uppercase;margin-bottom:0.4rem;}
+.step-title{font-family:'Playfair Display',serif;font-size:1rem;font-style:italic;color:var(--brown);margin-bottom:0.4rem;}
+.step-formula{font-family:'IBM Plex Mono',monospace;font-size:0.83rem;color:var(--muted);line-height:1.75;}
+
+/* ─── SVG CHARACTERS ─── */
+/* Alice: warm skin, dark hair, turquoise top */
+/* Bob: medium skin, brown hair, navy top */
+/* Eve: pale skin, dark hair, dark red, horns */
+
+.char-svg{width:56px;height:70px;flex-shrink:0;}
+.char-svg-lg{width:70px;height:88px;flex-shrink:0;}
+
+/* expressions controlled via JS class on the SVG */
+.char-svg .mouth-happy,.char-svg-lg .mouth-happy{display:block;}
+.char-svg .mouth-sad,.char-svg-lg .mouth-sad{display:none;}
+.char-svg .mouth-scared,.char-svg-lg .mouth-scared{display:none;}
+.char-svg .mouth-angry,.char-svg-lg .mouth-angry{display:none;}
+.char-svg .eyebrow-normal,.char-svg-lg .eyebrow-normal{display:block;}
+.char-svg .eyebrow-worried,.char-svg-lg .eyebrow-worried{display:none;}
+.char-svg .sweat,.char-svg-lg .sweat{display:none;}
+.char-svg .sparkles,.char-svg-lg .sparkles{display:none;}
+.char-svg .angry-lines,.char-svg-lg .angry-lines{display:none;}
+
+.char-svg.scared .mouth-happy{display:none;}.char-svg.scared .mouth-scared{display:block;}
+.char-svg.scared .eyebrow-normal{display:none;}.char-svg.scared .eyebrow-worried{display:block;}
+.char-svg.scared .sweat{display:block;}
+.char-svg-lg.scared .mouth-happy{display:none;}.char-svg-lg.scared .mouth-scared{display:block;}
+.char-svg-lg.scared .eyebrow-normal{display:none;}.char-svg-lg.scared .eyebrow-worried{display:block;}
+.char-svg-lg.scared .sweat{display:block;}
+
+.char-svg.happy .sparkles{display:block;}
+.char-svg-lg.happy .sparkles{display:block;}
+
+.char-svg.peaceful{opacity:1;}
+.char-svg-lg.peaceful{}
+
+.char-svg.frustrated .mouth-happy{display:none;}.char-svg.frustrated .mouth-angry{display:block;}
+.char-svg.frustrated .eyebrow-normal{display:none;}.char-svg.frustrated .eyebrow-worried{display:block;}
+.char-svg.frustrated .angry-lines{display:block;}
+.char-svg-lg.frustrated .mouth-happy{display:none;}.char-svg-lg.frustrated .mouth-angry{display:block;}
+.char-svg-lg.frustrated .eyebrow-normal{display:none;}.char-svg-lg.frustrated .eyebrow-worried{display:block;}
+.char-svg-lg.frustrated .angry-lines{display:block;}
+
+.char-svg.cracked .mouth-happy{display:none;}.char-svg.cracked .mouth-scared{display:block;}
+.char-svg-lg.cracked .mouth-happy{display:none;}.char-svg-lg.cracked .mouth-scared{display:block;}
+
+/* eve happy */
+.char-svg.evil .mouth-happy{display:block;}
+.char-svg-lg.evil .mouth-happy{display:block;}
+.char-svg.evil .angry-lines{display:none;}
+.char-svg-lg.evil .angry-lines{display:none;}
+.char-svg.evil .sparkles{display:block;}
+.char-svg-lg.evil .sparkles{display:block;}
+
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-3px);}75%{transform:translateX(3px);}}
+@keyframes bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.04);}}
+.char-svg.scared,.char-svg-lg.scared{animation:shake 0.35s ease infinite;}
+.char-svg.happy,.char-svg-lg.happy,.char-svg.evil,.char-svg-lg.evil{animation:bounce 0.6s ease infinite;}
+.char-svg.frustrated,.char-svg-lg.frustrated{animation:shake 0.4s ease infinite;}
+.char-svg.peaceful,.char-svg-lg.peaceful{animation:pulse 2.5s ease infinite;}
+
+/* ─── PAGE 1 COVER ─── */
+#page1{background:var(--brown);}
+.cover-inner{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4rem 2rem;min-height:100vh;position:relative;}
+.cover-inner::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 60% 40% at 50% 0%,rgba(184,134,11,0.2) 0%,transparent 70%),radial-gradient(ellipse 40% 60% at 80% 80%,rgba(184,134,11,0.1) 0%,transparent 60%);pointer-events:none;}
+.cover-lock{margin-bottom:2.5rem;position:relative;z-index:1;}
+.cover-lock svg{width:90px;height:108px;filter:drop-shadow(0 6px 24px rgba(184,134,11,0.55));}
+#page1 h1{color:var(--cream);margin-bottom:0.8rem;position:relative;z-index:1;}
+#page1 h1 em{color:var(--gold-light);}
+.cover-byline{font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:rgba(242,235,217,0.5);letter-spacing:0.3em;text-transform:uppercase;margin-bottom:2.5rem;position:relative;z-index:1;}
+.cover-tagline{font-family:'Playfair Display',serif;font-size:1.15rem;font-style:italic;color:rgba(242,235,217,0.8);max-width:500px;line-height:1.75;margin-bottom:2rem;position:relative;z-index:1;}
+.cover-chars{display:flex;gap:2.5rem;align-items:flex-end;margin-bottom:2rem;position:relative;z-index:1;}
+.cover-char-label{font-family:'Playfair Display',serif;font-size:0.9rem;font-style:italic;color:rgba(242,235,217,0.6);text-align:center;margin-top:0.3rem;}
+.start-btn{background:var(--gold);color:var(--brown);border:none;padding:1.1rem 3.5rem;font-family:'Playfair Display',serif;font-size:1.15rem;font-style:italic;cursor:pointer;transition:all 0.25s;position:relative;z-index:1;}
+.start-btn:hover{background:var(--gold-light);transform:translateY(-3px);box-shadow:0 8px 24px rgba(184,134,11,0.45);}
+
+/* ─── PAGE 4 DEMO ─── */
+#page4{background:var(--paper);}
+.demo-layout{height:100vh;display:grid;grid-template-rows:auto 1fr auto auto;overflow:hidden;}
+.demo-top{padding:1rem 2rem 0.4rem;display:flex;justify-content:space-between;align-items:baseline;}
+.demo-top h2{font-size:1.5rem;margin-bottom:0;}
+.demo-top p{font-size:0.85rem;color:var(--muted);}
+.demo-stage{display:grid;grid-template-columns:1fr 200px 1fr;gap:0;padding:0 1rem;overflow:hidden;}
+.person-panel{display:flex;flex-direction:column;gap:0.45rem;padding:0.5rem;}
+.avatar-row{display:flex;align-items:center;gap:0.6rem;padding-bottom:0.5rem;border-bottom:1px solid var(--gold-pale);margin-bottom:0.2rem;}
+.person-name{font-family:'Playfair Display',serif;font-size:1.4rem;font-style:italic;color:var(--brown);}
+.role-tag{font-family:'IBM Plex Mono',monospace;font-size:0.58rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);}
+.field-group{margin-bottom:0.5rem;}
+.field-label{font-family:'IBM Plex Mono',monospace;font-size:0.62rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;display:block;}
+input[type="number"]{width:100%;background:var(--cream);border:1px solid var(--gold-pale);border-bottom:2px solid var(--gold);padding:0.42rem 0.6rem;font-family:'IBM Plex Mono',monospace;font-size:0.92rem;color:var(--ink);outline:none;transition:all 0.2s;}
+input[type="number"]:focus{background:white;border-color:var(--gold);}
+input[type="number"]::-webkit-inner-spin-button{opacity:0.4;}
+.cv{background:var(--cream);border-left:3px solid var(--gold-pale);padding:0.42rem 0.6rem;font-family:'IBM Plex Mono',monospace;font-size:0.88rem;color:var(--mid);min-height:1.9rem;transition:all 0.3s;word-break:break-all;line-height:1.4;}
+.cv.lit{background:#F0FFF0;border-color:var(--unlocked);color:var(--unlocked);font-weight:500;}
+.center-col{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:0.5rem 0.7rem;gap:0.35rem;}
+.key-arena{width:100%;height:52px;position:relative;background:rgba(184,134,11,0.05);border:1px dashed var(--gold-pale);border-radius:4px;overflow:hidden;}
+.flying-key{position:absolute;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;font-size:1.2rem;transition:none;}
+.lock-wrap{display:flex;flex-direction:column;align-items:center;gap:0.25rem;}
+.lock-svg-el{width:50px;height:62px;cursor:pointer;filter:drop-shadow(0 2px 8px rgba(0,0,0,0.2));transition:filter 0.3s,transform 0.15s;}
+.lock-svg-el:hover{filter:drop-shadow(0 5px 16px rgba(184,134,11,0.5));transform:scale(1.08);}
+#ls{transition:transform 0.65s cubic-bezier(0.34,1.56,0.64,1);transform-origin:29px 28px;}
+#lb{transition:fill 0.5s;}
+.lock-label{font-family:'IBM Plex Mono',monospace;font-size:0.65rem;letter-spacing:0.25em;text-transform:uppercase;transition:color 0.5s;font-weight:500;}
+.pub-box{width:100%;background:var(--paper);border:1px solid var(--gold-pale);border-left:3px solid var(--sage);padding:0.55rem 0.75rem;}
+.pub-box .lbl,.eve-box .lbl{font-family:'IBM Plex Mono',monospace;font-size:0.62rem;letter-spacing:0.18em;text-transform:uppercase;margin-bottom:0.25rem;display:block;}
+.pub-box .lbl{color:var(--sage);}
+.pub-val{font-family:'IBM Plex Mono',monospace;font-size:0.8rem;color:var(--mid);line-height:1.5;word-break:break-all;}
+.eve-box{width:100%;background:#FEF0EF;border:1px solid #F0C8C4;border-left:3px solid var(--locked);padding:0.55rem 0.75rem;}
+.eve-box .lbl{color:var(--locked);}
+.eve-val{font-family:'IBM Plex Mono',monospace;font-size:0.8rem;color:#7B2020;line-height:1.55;word-break:break-all;white-space:pre-wrap;}
+.xbtn{width:100%;background:var(--brown);color:var(--cream);border:none;padding:0.75rem;font-family:'Playfair Display',serif;font-size:1rem;font-style:italic;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;}
+.xbtn::before{content:'';position:absolute;inset:0;background:var(--gold);transform:translateX(-100%);transition:transform 0.3s;}
+.xbtn:hover::before{transform:translateX(0);}
+.xbtn span{position:relative;z-index:1;}
+.xbtn:hover{color:var(--brown);}
+.secret-bar{padding:0.5rem 1.2rem;background:var(--cream);border-top:1px solid var(--gold-pale);}
+.secret-box{background:var(--paper);border:1.5px solid var(--gold);padding:0.7rem 1.5rem;text-align:center;position:relative;opacity:0;transform:translateY(8px);transition:all 0.45s ease;display:flex;align-items:center;justify-content:center;gap:1.2rem;flex-wrap:wrap;}
+.secret-box::before{content:'';position:absolute;inset:4px;border:1px solid var(--gold-pale);pointer-events:none;}
+.secret-box.vis{opacity:1;transform:translateY(0);}
+.secret-lbl{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;letter-spacing:0.25em;text-transform:uppercase;color:var(--muted);}
+.secret-val{font-family:'IBM Plex Mono',monospace;font-size:1.25rem;color:var(--brown);word-break:break-all;}
+.secret-status{font-family:'IBM Plex Mono',monospace;font-size:0.85rem;letter-spacing:0.1em;}
+.secret-note{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;color:var(--muted);}
+
+/* ─── PAGE 5 ATTACK ─── */
+#page5{background:var(--cream);}
+.atk-wrap{max-width:1100px;margin:0 auto;padding:2rem;}
+.atk-wrap h2{margin-bottom:0.4rem;}
+.atk-section{margin:1.2rem 0;}
+.atk-label{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;letter-spacing:0.22em;text-transform:uppercase;margin-bottom:0.6rem;padding:0.3rem 0.6rem;display:inline-block;}
+.atk-label.insecure{color:var(--locked);background:rgba(178,34,34,0.08);border:1px solid rgba(178,34,34,0.2);}
+.atk-label.secure{color:var(--unlocked);background:rgba(46,125,50,0.08);border:1px solid rgba(46,125,50,0.2);}
+.atk-grid{display:grid;grid-template-columns:130px 1fr 130px;gap:1px;background:var(--gold-pale);border:1px solid var(--gold-pale);}
+.atk-person{background:var(--paper);padding:1rem;display:flex;flex-direction:column;align-items:center;gap:0.5rem;}
+.atk-person-name{font-family:'Playfair Display',serif;font-size:0.95rem;font-style:italic;color:var(--mid);}
+.atk-emotion{font-family:'IBM Plex Mono',monospace;font-size:0.6rem;letter-spacing:0.15em;text-transform:uppercase;transition:color 0.4s;}
+.speech{background:var(--cream);border:1.5px solid var(--gold-pale);border-radius:6px 6px 6px 0;padding:0.4rem 0.6rem;font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--mid);text-align:center;min-height:2.2rem;display:flex;align-items:center;justify-content:center;transition:all 0.4s;line-height:1.3;}
+.atk-middle{background:var(--brown);padding:1.2rem;display:flex;flex-direction:column;gap:0.7rem;}
+.atk-eve-row{display:flex;align-items:center;gap:0.8rem;padding-bottom:0.7rem;border-bottom:1px solid rgba(255,255,255,0.1);}
+.eve-speech{background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:6px 6px 6px 0;padding:0.4rem 0.7rem;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--gold-pale);flex:1;min-height:2.2rem;display:flex;align-items:center;transition:all 0.4s;line-height:1.3;}
+.atk-eve-label{font-family:'Playfair Display',serif;font-size:0.85rem;font-style:italic;color:var(--gold-pale);text-align:center;}
+.atk-eve-em{font-family:'IBM Plex Mono',monospace;font-size:0.58rem;letter-spacing:0.15em;text-transform:uppercase;transition:color 0.4s;}
+.clock-row{display:flex;align-items:center;gap:0.8rem;}
+.clock-svg{width:56px;height:56px;flex-shrink:0;}
+.clock-info{font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--gold-light);line-height:1.6;flex:1;}
+.term{background:rgba(0,0,0,0.3);color:var(--cream);padding:0.8rem 1rem;font-family:'IBM Plex Mono',monospace;font-size:0.82rem;line-height:1.75;min-height:4rem;word-break:break-all;}
+.atk-progress{width:100%;height:6px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;}
+.atk-bar{height:100%;width:0%;border-radius:3px;transition:width 0.08s linear;}
+.abtn{background:transparent;border:1.5px solid var(--gold-light);color:var(--gold-light);padding:0.5rem 1.2rem;font-family:'IBM Plex Mono',monospace;font-size:0.7rem;letter-spacing:0.16em;text-transform:uppercase;cursor:pointer;transition:all 0.2s;}
+.abtn:hover{background:var(--gold);color:var(--brown);border-color:var(--gold);}
+
+/* ─── PAGE 6 REAL WORLD ─── */
+#page6{background:var(--brown);}
+.rw-inner{max-width:1000px;margin:0 auto;padding:3rem;}
+#page6 h2{color:var(--cream);}
+#page6 h3{color:var(--gold-light);}
+#page6 p{color:rgba(242,235,217,0.85);}
+#page6 .section-tag{color:var(--gold-light);}
+.rw-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:rgba(184,134,11,0.2);border:1px solid rgba(184,134,11,0.2);margin:2rem 0;}
+.rw-card{background:rgba(44,26,14,0.6);border:none;padding:1.5rem;transition:background 0.2s;}
+.rw-card:hover{background:rgba(92,61,30,0.5);}
+.rw-icon{font-size:2rem;margin-bottom:0.6rem;}
+.rw-card h3{font-size:1.1rem;margin-bottom:0.5rem;color:var(--gold-light);}
+.rw-card p{font-size:0.95rem;color:rgba(242,235,217,0.7);}
+.rw-quote{background:rgba(184,134,11,0.1);border-left:4px solid var(--gold);padding:1.5rem 2rem;margin:2rem 0;font-family:'Playfair Display',serif;font-size:1.3rem;font-style:italic;color:rgba(242,235,217,0.9);line-height:1.7;}
+.rw-timeline{margin:2rem 0;display:flex;flex-direction:column;gap:0;}
+.tl-item{display:grid;grid-template-columns:80px 1fr;gap:0;position:relative;}
+.tl-item::before{content:'';position:absolute;left:38px;top:0;bottom:0;width:2px;background:rgba(184,134,11,0.3);}
+.tl-year{font-family:'IBM Plex Mono',monospace;font-size:0.8rem;color:var(--gold-light);padding:1rem 0;text-align:right;padding-right:1.2rem;position:relative;z-index:1;}
+.tl-dot{position:absolute;left:33px;top:1.1rem;width:12px;height:12px;border-radius:50%;background:var(--gold);border:2px solid var(--brown);z-index:2;}
+.tl-content{padding:0.8rem 0 0.8rem 1.2rem;border-left:none;}
+.tl-title{font-family:'Playfair Display',serif;font-size:1rem;color:var(--cream);margin-bottom:0.2rem;}
+.tl-desc{font-size:0.9rem;color:rgba(242,235,217,0.65);}
+#page6 .page-nav{border-top:1px solid rgba(184,134,11,0.2);}
+#page6 .nav-btn{border-color:var(--gold-pale);color:var(--gold-pale);}
+#page6 .nav-btn:hover{background:var(--gold);color:var(--brown);border-color:var(--gold);}
+#page6 .nav-btn.primary{background:var(--gold);color:var(--brown);border-color:var(--gold);}
+#page6 .page-indicator{color:rgba(242,235,217,0.4);}
+
+/* ─── KEY ANIMATION ─── */
+.key-icon{width:28px;height:20px;position:absolute;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;transition:none;}
+
+/* ─── CHARACTER ANIMATIONS ─── */
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-3px);}75%{transform:translateX(3px);}}
+@keyframes bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.03);}}
+</style>
+</head>
+<body>
+
+<nav class="nav-dots">
+  <div class="nav-dot active" onclick="goTo(0)" data-label="Cover"></div>
+  <div class="nav-dot" onclick="goTo(1)" data-label="Background"></div>
+  <div class="nav-dot" onclick="goTo(2)" data-label="Protocol"></div>
+  <div class="nav-dot" onclick="goTo(3)" data-label="Demo"></div>
+  <div class="nav-dot" onclick="goTo(4)" data-label="Attack"></div>
+  <div class="nav-dot" onclick="goTo(5)" data-label="Real World"></div>
+</nav>
+
+<!-- ═══════════════════════════
+     SVG CHARACTER DEFINITIONS
+═══════════════════════════ -->
+<!-- ALICE: warm skin, dark hair, teal shirt -->
+<svg style="display:none">
+  <symbol id="alice-sym" viewBox="0 0 56 70">
+    <!-- hair back -->
+    <ellipse cx="28" cy="16" rx="16" ry="17" fill="#2C1A0E"/>
+    <!-- body -->
+    <rect x="12" y="38" width="32" height="28" rx="6" fill="#2E7D7D"/>
+    <!-- neck -->
+    <rect x="23" y="33" width="10" height="7" fill="#D4956A"/>
+    <!-- head -->
+    <ellipse cx="28" cy="22" rx="15" ry="16" fill="#D4956A"/>
+    <!-- hair front -->
+    <path d="M14 18 Q12 10 28 6 Q44 10 42 18" fill="#2C1A0E"/>
+    <path d="M14 18 Q10 24 12 30" fill="#2C1A0E" stroke="none"/>
+    <path d="M42 18 Q46 24 44 30" fill="#2C1A0E" stroke="none"/>
+    <!-- eyes -->
+    <ellipse cx="22" cy="22" rx="3" ry="3.2" fill="white"/>
+    <ellipse cx="34" cy="22" rx="3" ry="3.2" fill="white"/>
+    <circle cx="22" cy="22.5" r="1.8" fill="#2C1A0E"/>
+    <circle cx="34" cy="22.5" r="1.8" fill="#2C1A0E"/>
+    <!-- eyebrow normal -->
+    <path class="eyebrow-normal" d="M19 17.5 Q22 16 25 17.5" stroke="#2C1A0E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path class="eyebrow-normal" d="M31 17.5 Q34 16 37 17.5" stroke="#2C1A0E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- eyebrow worried -->
+    <path class="eyebrow-worried" d="M19 18.5 Q22 15.5 25 17" stroke="#2C1A0E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path class="eyebrow-worried" d="M31 17 Q34 15.5 37 18.5" stroke="#2C1A0E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- mouth happy -->
+    <path class="mouth-happy" d="M23 30 Q28 34 33 30" stroke="#7B3A1E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- mouth scared -->
+    <ellipse class="mouth-scared" cx="28" cy="31" rx="4" ry="3" fill="#7B3A1E"/>
+    <!-- mouth angry -->
+    <path class="mouth-angry" d="M23 32 Q28 28 33 32" stroke="#7B3A1E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- arms -->
+    <rect x="3" y="40" width="10" height="6" rx="3" fill="#2E7D7D"/>
+    <rect x="43" y="40" width="10" height="6" rx="3" fill="#2E7D7D"/>
+    <!-- sweat drop -->
+    <ellipse class="sweat" cx="43" cy="19" rx="2.5" ry="3.5" fill="#6EC6E6" opacity="0.85"/>
+    <!-- sparkles -->
+    <text class="sparkles" x="40" y="12" font-size="10" fill="#D4AC3A">✦</text>
+    <!-- key in hand -->
+  </symbol>
+</svg>
+
+<!-- BOB: medium skin, short dark hair, navy shirt -->
+<svg style="display:none">
+  <symbol id="bob-sym" viewBox="0 0 56 70">
+    <!-- body -->
+    <rect x="11" y="38" width="34" height="28" rx="6" fill="#2C3E7D"/>
+    <!-- neck -->
+    <rect x="23" y="33" width="10" height="7" fill="#C8845A"/>
+    <!-- head -->
+    <ellipse cx="28" cy="22" rx="15" ry="16" fill="#C8845A"/>
+    <!-- hair short -->
+    <path d="M13 20 Q14 7 28 5 Q42 7 43 20 Q40 10 28 9 Q16 10 13 20" fill="#3D2B1F"/>
+    <!-- ears -->
+    <ellipse cx="13" cy="23" rx="3" ry="4" fill="#C8845A"/>
+    <ellipse cx="43" cy="23" rx="3" ry="4" fill="#C8845A"/>
+    <!-- eyes -->
+    <ellipse cx="22" cy="22" rx="3" ry="3.2" fill="white"/>
+    <ellipse cx="34" cy="22" rx="3" ry="3.2" fill="white"/>
+    <circle cx="22" cy="22.5" r="1.8" fill="#2C1A0E"/>
+    <circle cx="34" cy="22.5" r="1.8" fill="#2C1A0E"/>
+    <!-- eyebrow normal -->
+    <path class="eyebrow-normal" d="M19 17.5 Q22 16 25 17.5" stroke="#3D2B1F" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path class="eyebrow-normal" d="M31 17.5 Q34 16 37 17.5" stroke="#3D2B1F" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- eyebrow worried -->
+    <path class="eyebrow-worried" d="M19 18.5 Q22 15.5 25 17" stroke="#3D2B1F" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path class="eyebrow-worried" d="M31 17 Q34 15.5 37 18.5" stroke="#3D2B1F" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- mouth happy -->
+    <path class="mouth-happy" d="M23 30 Q28 34 33 30" stroke="#7B3A1E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- mouth scared -->
+    <ellipse class="mouth-scared" cx="28" cy="31" rx="4" ry="3" fill="#7B3A1E"/>
+    <!-- mouth angry -->
+    <path class="mouth-angry" d="M23 32 Q28 28 33 32" stroke="#7B3A1E" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- arms -->
+    <rect x="2" y="40" width="10" height="6" rx="3" fill="#2C3E7D"/>
+    <rect x="44" y="40" width="10" height="6" rx="3" fill="#2C3E7D"/>
+    <!-- sweat -->
+    <ellipse class="sweat" cx="43" cy="19" rx="2.5" ry="3.5" fill="#6EC6E6" opacity="0.85"/>
+    <!-- sparkles -->
+    <text class="sparkles" x="40" y="12" font-size="10" fill="#D4AC3A">✦</text>
+    <!-- angry lines -->
+    <line class="angry-lines" x1="8" y1="10" x2="14" y2="14" stroke="#B22222" stroke-width="1.5" stroke-linecap="round"/>
+    <line class="angry-lines" x1="7" y1="15" x2="14" y2="16" stroke="#B22222" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<!-- EVE: pale skin, black hair, dark red top, HORNS -->
+<svg style="display:none">
+  <symbol id="eve-sym" viewBox="0 0 56 70">
+    <!-- horns -->
+    <path d="M16 14 Q12 4 17 2 Q19 8 20 14" fill="#8B0000"/>
+    <path d="M40 14 Q44 4 39 2 Q37 8 36 14" fill="#8B0000"/>
+    <!-- body dark red -->
+    <rect x="11" y="38" width="34" height="28" rx="6" fill="#7B0D1E"/>
+    <!-- neck -->
+    <rect x="23" y="33" width="10" height="7" fill="#E8C8B0"/>
+    <!-- head pale -->
+    <ellipse cx="28" cy="22" rx="15" ry="16" fill="#E8C8B0"/>
+    <!-- hair dark -->
+    <path d="M13 20 Q13 5 28 3 Q43 5 43 20 Q40 8 28 7 Q16 8 13 20" fill="#1A0A0A"/>
+    <path d="M13 20 Q10 28 12 34" fill="#1A0A0A"/>
+    <path d="M43 20 Q46 28 44 34" fill="#1A0A0A"/>
+    <!-- ears -->
+    <ellipse cx="13" cy="23" rx="3" ry="4" fill="#E8C8B0"/>
+    <ellipse cx="43" cy="23" rx="3" ry="4" fill="#E8C8B0"/>
+    <!-- eyes -->
+    <ellipse cx="22" cy="22" rx="3" ry="3.2" fill="white"/>
+    <ellipse cx="34" cy="22" rx="3" ry="3.2" fill="white"/>
+    <circle cx="22" cy="22.5" r="2" fill="#4A0E0E"/>
+    <circle cx="34" cy="22.5" r="2" fill="#4A0E0E"/>
+    <!-- eyebrow normal (sharp) -->
+    <path class="eyebrow-normal" d="M19 17 Q22 15 25 17" stroke="#1A0A0A" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path class="eyebrow-normal" d="M31 17 Q34 15 37 17" stroke="#1A0A0A" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- eyebrow worried/angry (furrowed) -->
+    <path class="eyebrow-worried" d="M19 18 Q22 14 25 16" stroke="#1A0A0A" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path class="eyebrow-worried" d="M31 16 Q34 14 37 18" stroke="#1A0A0A" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <!-- mouth happy (smirk) -->
+    <path class="mouth-happy" d="M23 30 Q28 34 33 30" stroke="#7B0D1E" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- mouth scared/frustrated -->
+    <path class="mouth-scared" d="M23 32 Q28 29 33 32" stroke="#7B0D1E" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- mouth angry -->
+    <path class="mouth-angry" d="M24 33 Q28 29 32 33" stroke="#7B0D1E" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- arms -->
+    <rect x="2" y="40" width="10" height="6" rx="3" fill="#7B0D1E"/>
+    <rect x="44" y="40" width="10" height="6" rx="3" fill="#7B0D1E"/>
+    <!-- angry lines -->
+    <line class="angry-lines" x1="5" y1="9" x2="11" y2="13" stroke="#FF4444" stroke-width="2" stroke-linecap="round"/>
+    <line class="angry-lines" x1="4" y1="14" x2="11" y2="15" stroke="#FF4444" stroke-width="2" stroke-linecap="round"/>
+    <line class="angry-lines" x1="45" y1="9" x2="51" y2="13" stroke="#FF4444" stroke-width="2" stroke-linecap="round"/>
+    <line class="angry-lines" x1="45" y1="14" x2="52" y2="15" stroke="#FF4444" stroke-width="2" stroke-linecap="round"/>
+    <!-- sparkles (when evil/happy) -->
+    <text class="sparkles" x="38" y="12" font-size="9" fill="#FF6B6B">✦</text>
+    <!-- sweat -->
+    <ellipse class="sweat" cx="44" cy="19" rx="2.5" ry="3.5" fill="#6EC6E6" opacity="0.85"/>
+  </symbol>
+</svg>
+
+<!-- KEY SVG for animation -->
+<svg style="display:none">
+  <symbol id="key-a-sym" viewBox="0 0 28 20">
+    <circle cx="8" cy="10" r="7" fill="none" stroke="#D4AC3A" stroke-width="2.5"/>
+    <circle cx="8" cy="10" r="3" fill="#D4AC3A"/>
+    <rect x="14" y="9" width="13" height="2.5" rx="1.2" fill="#D4AC3A"/>
+    <rect x="22" y="11.5" width="2.5" height="3" rx="1" fill="#D4AC3A"/>
+    <rect x="26" y="11.5" width="2" height="2.5" rx="1" fill="#D4AC3A"/>
+  </symbol>
+  <symbol id="key-b-sym" viewBox="0 0 28 20">
+    <circle cx="20" cy="10" r="7" fill="none" stroke="#B8860B" stroke-width="2.5"/>
+    <circle cx="20" cy="10" r="3" fill="#B8860B"/>
+    <rect x="1" y="9" width="13" height="2.5" rx="1.2" fill="#B8860B"/>
+    <rect x="1" y="11.5" width="2.5" height="3" rx="1" fill="#B8860B"/>
+    <rect x="4.5" y="11.5" width="2" height="2.5" rx="1" fill="#B8860B"/>
+  </symbol>
+</svg>
+
+<!-- ══════ PAGE 1: COVER ══════ -->
+<div class="page active" id="page1">
+<div class="cover-inner">
+  <div class="cover-lock">
+    <svg viewBox="0 0 64 80" fill="none">
+      <path d="M18 34 V19 C18 8 46 8 46 19 V34" stroke="#D4AC3A" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <rect x="8" y="32" width="48" height="38" rx="6" fill="#D4AC3A"/>
+      <circle cx="32" cy="51" r="6" fill="#2C1A0E"/>
+      <rect x="29.5" y="55" width="5" height="10" rx="2.5" fill="#2C1A0E"/>
+    </svg>
+  </div>
+
+  <h1>The <em>Discrete Logarithm<br>Problem</em> &amp; Diffie-Hellman</h1>
+  <p class="cover-byline">Arundhati Govindarajan Vasishth</p>
+  <p class="cover-tagline">How does your browser keep secrets over a public channel?<br>The answer lives in group theory.</p>
+
+  <!-- Meet the characters on cover -->
+  <div class="cover-chars">
+    <div>
+      <svg class="char-svg-lg" viewBox="0 0 56 70"><use href="#alice-sym"/></svg>
+      <div class="cover-char-label">Alice</div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;padding-bottom:1rem;">
+      <div style="width:40px;height:40px;border-radius:50%;background:rgba(184,134,11,0.15);border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;">
+        <svg width="20" height="14" viewBox="0 0 28 20"><use href="#key-a-sym"/></svg>
+      </div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:rgba(242,235,217,0.4);letter-spacing:0.2em;text-transform:uppercase;">secret<br>keys</div>
+      <div style="width:40px;height:40px;border-radius:50%;background:rgba(184,134,11,0.15);border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;">
+        <svg width="20" height="14" viewBox="0 0 28 20"><use href="#key-b-sym"/></svg>
+      </div>
+    </div>
+    <div>
+      <svg class="char-svg-lg" viewBox="0 0 56 70"><use href="#bob-sym"/></svg>
+      <div class="cover-char-label">Bob</div>
+    </div>
+    <div style="margin-left:1rem;opacity:0.6">
+      <svg class="char-svg-lg" viewBox="0 0 56 70"><use href="#eve-sym"/></svg>
+      <div class="cover-char-label" style="color:rgba(242,235,217,0.4)">Eve</div>
+    </div>
+  </div>
+
+  <button class="start-btn" onclick="goTo(1)">Begin &rarr;</button>
+  <div style="margin-top:1.5rem" class="ornament">✦ ✦ ✦</div>
+</div>
+</div>
+
+<!-- ══════ PAGE 2: BACKGROUND ══════ -->
+<div class="page" id="page2">
+<div class="page-inner">
+  <p class="section-tag">Background</p>
+  <h2>The Mathematics Behind the Lock</h2>
+  <p>Every time you see <strong>https://</strong> in your browser, your computer uses a protocol built on abstract algebra. The security relies on a problem called the <strong>Discrete Logarithm Problem</strong>.</p>
+  <hr class="div">
+  <div class="concept-grid">
+    <div class="concept-card">
+      <h3>Cyclic Groups</h3>
+      <p>A group is <em>cyclic</em> if a single element g generates every element by repeated multiplication. Every element is some power of g.</p>
+    </div>
+    <div class="concept-card">
+      <h3>The group (Z/pZ)*</h3>
+      <p>When p is prime, the set {1, 2, ..., p-1} under multiplication mod p forms a cyclic group of order p-1. The star excludes 0, which has no multiplicative inverse.</p>
+    </div>
+    <div class="concept-card">
+      <h3>Lagrange's Theorem</h3>
+      <p>If G is a finite group and H is a subgroup, then |H| divides |G|. This directly determines how hard the DLP is: a larger group means a harder problem.</p>
+    </div>
+    <div class="concept-card">
+      <h3>The DLP</h3>
+      <p>Given prime p, generator g, and value h: find k such that g<sup>k</sup> is congruent to h mod p. Computing g<sup>k</sup> is easy. Finding k from g<sup>k</sup> is hard.</p>
+    </div>
+  </div>
+  <div class="fblock">
+    <span class="g">Forward (easy):</span> given k, compute g<sup>k</sup> mod p &#x2192; logarithmic time<br>
+    <span class="g">Backward (hard):</span> given g<sup>k</sup> mod p, find k &#x2192; search up to p-1 values<br><br>
+    <span class="g">Group order</span> = p-1 (Lagrange) &#x2192; large p = large search space = hard DLP
+  </div>
+  <div class="callout">
+    <strong>Why must p be prime?</strong> Composite numbers do not guarantee every nonzero element has a multiplicative inverse. Primality ensures (Z/pZ)* is a group. Without it, the protocol breaks.
+  </div>
+</div>
+<div class="page-nav">
+  <button class="nav-btn" disabled>Back</button>
+  <span class="page-indicator">2 / 6</span>
+  <button class="nav-btn primary" onclick="goTo(2)">The Protocol &#x2192;</button>
+</div>
+</div>
+
+<!-- ══════ PAGE 3: PROTOCOL ══════ -->
+<div class="page" id="page3">
+<div class="page-inner">
+  <p class="section-tag">The Protocol</p>
+  <h2>Diffie-Hellman Key Exchange</h2>
+  <p>Alice and Bob want to share a secret key over a public channel where Eve can see every message. Diffie and Hellman's 1976 protocol makes this possible.</p>
+  <div class="steps-row">
+    <div class="step-cell">
+      <div class="step-num">Step 01</div>
+      <div class="step-title">Public Setup</div>
+      <div class="step-formula">Choose prime p<br>and generator g<br>of (Z/pZ)*<br>both public</div>
+    </div>
+    <div class="step-cell">
+      <div class="step-num">Step 02</div>
+      <div class="step-title">Private Keys</div>
+      <div class="step-formula">Alice picks secret a<br>Bob picks secret b<br>never shared<br>with anyone</div>
+    </div>
+    <div class="step-cell">
+      <div class="step-num">Step 03</div>
+      <div class="step-title">Public Keys</div>
+      <div class="step-formula">A = g<sup>a</sup> mod p<br>B = g<sup>b</sup> mod p<br>sent openly<br>Eve sees both</div>
+    </div>
+    <div class="step-cell">
+      <div class="step-num">Step 04</div>
+      <div class="step-title">Shared Secret</div>
+      <div class="step-formula">Alice: B<sup>a</sup> mod p<br>Bob: A<sup>b</sup> mod p<br>both equal<br>g<sup>ab</sup> mod p ✓</div>
+    </div>
+  </div>
+  <hr class="div">
+  <h3>Why do they get the same answer?</h3>
+  <p>Because exponentiation commutes: (g<sup>a</sup>)<sup>b</sup> = g<sup>ab</sup> = (g<sup>b</sup>)<sup>a</sup>. Alice computes B<sup>a</sup> = g<sup>ab</sup>. Bob computes A<sup>b</sup> = g<sup>ab</sup>. Same result, never transmitted.</p>
+  <div class="callout" style="margin-top:1.3rem">
+    <strong>Why can't Eve recover the secret?</strong> Eve sees p, g, A = g<sup>a</sup> mod p, and B = g<sup>b</sup> mod p. Finding a from g<sup>a</sup> mod p is exactly the Discrete Logarithm Problem. Computationally infeasible for large p.
+  </div>
+  <hr class="div">
+  <h3>Concrete example (p = 23, g = 5)</h3>
+  <div class="fblock">
+    Alice: secret a = 6 &#x2192; A = 5<sup>6</sup> mod 23 = <span class="g">8</span> (sent publicly)<br>
+    Bob: secret b = 15 &#x2192; B = 5<sup>15</sup> mod 23 = <span class="g">19</span> (sent publicly)<br><br>
+    Alice: B<sup>a</sup> mod p = 19<sup>6</sup> mod 23 = <span class="g">2</span><br>
+    Bob: A<sup>b</sup> mod p = 8<sup>15</sup> mod 23 = <span class="g">2</span><br><br>
+    Shared secret = <span class="g">2</span> &nbsp; never transmitted ✓
+  </div>
+</div>
+<div class="page-nav">
+  <button class="nav-btn" onclick="goTo(1)">&#x2190; Background</button>
+  <span class="page-indicator">3 / 6</span>
+  <button class="nav-btn primary" onclick="goTo(3)">Try It Live &#x2192;</button>
+</div>
+</div>
+
+<!-- ══════ PAGE 4: DEMO ══════ -->
+<div class="page" id="page4">
+<div class="demo-layout">
+  <div class="demo-top">
+    <div>
+      <p class="section-tag" style="margin-bottom:0">Interactive Demo</p>
+      <h2>Live Key Exchange</h2>
+    </div>
+    <p>Edit values and press Exchange Keys.<br>Alice's key flies to Bob. Bob's flies to Alice.</p>
+  </div>
+
+  <!-- BOB | CENTER | ALICE -->
+  <div class="demo-stage">
+
+    <!-- BOB LEFT -->
+    <div class="person-panel">
+      <div class="avatar-row">
+        <svg class="char-svg" id="bob-demo" viewBox="0 0 56 70"><use href="#bob-sym"/></svg>
+        <div>
+          <div class="person-name">Bob</div>
+          <div class="role-tag">Receiver</div>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Prime p (public)</label>
+        <div class="cv" id="bobP">23</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Generator g (public)</label>
+        <div class="cv" id="bobG">5</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Bob's secret b (private)</label>
+        <input type="number" id="bb" value="15" min="1" oninput="liveUpdate()">
+      </div>
+      <div class="field-group">
+        <label class="field-label">Public key B = g<sup>b</sup> mod p</label>
+        <div class="cv" id="Bval">press Exchange Keys</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Shared secret = A<sup>b</sup> mod p</label>
+        <div class="cv" id="Bshared">press Exchange Keys</div>
+      </div>
+    </div>
+
+    <!-- CENTER -->
+    <div class="center-col">
+      <!-- KEY ARENA -->
+      <div class="key-arena" id="keyArena">
+        <!-- Alice's key: starts RIGHT flies LEFT to Bob -->
+        <svg class="key-icon" id="keyAlice" viewBox="0 0 28 20" style="left:auto;right:4px"><use href="#key-a-sym"/></svg>
+        <!-- Bob's key: starts LEFT flies RIGHT to Alice -->
+        <svg class="key-icon" id="keyBob" viewBox="0 0 28 20" style="left:4px"><use href="#key-b-sym"/></svg>
+      </div>
+      <!-- LOCK -->
+      <div class="lock-wrap">
+        <svg class="lock-svg-el" viewBox="0 0 58 72" fill="none" onclick="toggleLock()" title="Click to toggle">
+          <g id="ls"><path d="M16 32 V17 C16 7 42 7 42 17 V32" stroke="#B8860B" stroke-width="5.5" stroke-linecap="round" fill="none"/></g>
+          <rect id="lb" x="7" y="30" width="44" height="34" rx="5" fill="#2C1A0E"/>
+          <circle cx="29" cy="47" r="5" fill="#B8860B"/>
+          <rect x="26.5" y="50" width="5" height="9" rx="2.5" fill="#B8860B"/>
+        </svg>
+        <div class="lock-label" id="lstat" style="color:var(--locked)">LOCKED</div>
+      </div>
+      <div class="pub-box">
+        <span class="lbl">Public channel</span>
+        <div class="pub-val">p=<span id="sp">23</span> g=<span id="sg">5</span><br>A=<span id="sA">?</span> B=<span id="sB">?</span></div>
+      </div>
+      <div class="eve-box">
+        <span class="lbl">&#9888; Eve watches</span>
+        <div class="eve-val" id="eveVal">Waiting for exchange...</div>
+      </div>
+      <button class="xbtn" onclick="doExchange()"><span>Exchange Keys</span></button>
+    </div>
+
+    <!-- ALICE RIGHT -->
+    <div class="person-panel">
+      <div class="avatar-row">
+        <svg class="char-svg" id="alice-demo" viewBox="0 0 56 70"><use href="#alice-sym"/></svg>
+        <div>
+          <div class="person-name">Alice</div>
+          <div class="role-tag">Sender</div>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Prime p (public)</label>
+        <input type="number" id="pp" value="23" min="2" oninput="liveUpdate()">
+      </div>
+      <div class="field-group">
+        <label class="field-label">Generator g (public)</label>
+        <input type="number" id="gg" value="5" min="2" oninput="liveUpdate()">
+      </div>
+      <div class="field-group">
+        <label class="field-label">Alice's secret a (private)</label>
+        <input type="number" id="aa" value="6" min="1" oninput="liveUpdate()">
+      </div>
+      <div class="field-group">
+        <label class="field-label">Public key A = g<sup>a</sup> mod p</label>
+        <div class="cv" id="Aval">press Exchange Keys</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Shared secret = B<sup>a</sup> mod p</label>
+        <div class="cv" id="Ashared">press Exchange Keys</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SECRET BAR -->
+  <div class="secret-bar">
+    <div class="secret-box" id="sbox">
+      <span class="secret-lbl">✦ Shared Secret</span>
+      <span class="secret-val" id="sval">?</span>
+      <span class="secret-status" id="sstat"></span>
+      <span class="secret-note">Both computed g<sup>ab</sup> mod p independently &nbsp; Eve cannot recover this from p, g, A, B alone</span>
+    </div>
+  </div>
+
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:0.8rem 2rem;background:var(--paper);border-top:1px solid var(--gold-pale);">
+  <button class="nav-btn" onclick="goTo(2)">&#x2190; Protocol</button>
+  <span class="page-indicator">4 / 6</span>
+  <button class="nav-btn primary" onclick="goTo(4)">The Attack &#x2192;</button>
+</div>
+</div>
+
+<!-- ══════ PAGE 5: ATTACK ══════ -->
+<div class="page" id="page5">
+<div class="atk-wrap">
+
+  <p class="section-tag">Security Analysis</p>
+  <h2>The Brute Force Attack</h2>
+  <p style="margin-bottom:1rem">Same protocol. Same attack. The only difference is p. Watch what happens to Alice, Bob, and Eve.</p>
+
+  <!-- INSECURE -->
+  <div class="atk-section">
+    <div><span class="atk-label insecure">Small Group (p = 23) &nbsp; Insecure</span></div>
+    <div class="atk-grid">
+      <!-- Alice -->
+      <div class="atk-person">
+        <svg class="char-svg" id="alice-i" viewBox="0 0 56 70"><use href="#alice-sym"/></svg>
+        <div class="atk-person-name">Alice</div>
+        <div class="atk-emotion" id="alice-em-i" style="color:var(--muted)">calm</div>
+        <div class="speech" id="alice-sp-i">Waiting...</div>
+      </div>
+      <!-- Middle -->
+      <div class="atk-middle">
+        <div class="atk-eve-row">
+          <div style="text-align:center;flex-shrink:0">
+            <svg class="char-svg" id="eve-i" viewBox="0 0 56 70"><use href="#eve-sym"/></svg>
+            <div class="atk-eve-label">Eve</div>
+            <div class="atk-eve-em" id="eve-em-i" style="color:rgba(255,255,255,0.4)">watching</div>
+          </div>
+          <div class="eve-speech" id="eve-sp-i">Watching the channel...</div>
+        </div>
+        <div class="clock-row">
+          <svg class="clock-svg" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="28" fill="none" stroke="#D4AC3A" stroke-width="2.5"/>
+            <line x1="32" y1="32" x2="32" y2="10" stroke="#D4AC3A" stroke-width="2.5" stroke-linecap="round" id="cmin-i"/>
+            <line x1="32" y1="32" x2="46" y2="32" stroke="#E8D5A3" stroke-width="2" stroke-linecap="round" id="chour-i"/>
+            <circle cx="32" cy="32" r="3" fill="#D4AC3A"/>
+          </svg>
+          <div class="clock-info" id="cinfo-i">Press Run Attack to begin</div>
+        </div>
+        <div class="term" id="term-i">Click Run Attack to watch the brute force search in real time.</div>
+        <div class="atk-progress"><div class="atk-bar" id="bar-i" style="background:var(--locked)"></div></div>
+        <button class="abtn" onclick="runInsecure()">Run Attack</button>
+      </div>
+      <!-- Bob -->
+      <div class="atk-person">
+        <svg class="char-svg" id="bob-i" viewBox="0 0 56 70"><use href="#bob-sym"/></svg>
+        <div class="atk-person-name">Bob</div>
+        <div class="atk-emotion" id="bob-em-i" style="color:var(--muted)">calm</div>
+        <div class="speech" id="bob-sp-i">Waiting...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECURE -->
+  <div class="atk-section">
+    <div><span class="atk-label secure">Large Group (p = 2<sup>31</sup> - 1) &nbsp; Secure</span></div>
+    <div class="atk-grid">
+      <!-- Alice -->
+      <div class="atk-person">
+        <svg class="char-svg" id="alice-s" viewBox="0 0 56 70"><use href="#alice-sym"/></svg>
+        <div class="atk-person-name">Alice</div>
+        <div class="atk-emotion" id="alice-em-s" style="color:var(--muted)">calm</div>
+        <div class="speech" id="alice-sp-s">Waiting...</div>
+      </div>
+      <!-- Middle -->
+      <div class="atk-middle">
+        <div class="atk-eve-row">
+          <div style="text-align:center;flex-shrink:0">
+            <svg class="char-svg" id="eve-s" viewBox="0 0 56 70"><use href="#eve-sym"/></svg>
+            <div class="atk-eve-label">Eve</div>
+            <div class="atk-eve-em" id="eve-em-s" style="color:rgba(255,255,255,0.4)">watching</div>
+          </div>
+          <div class="eve-speech" id="eve-sp-s">Watching the channel...</div>
+        </div>
+        <div class="clock-row">
+          <svg class="clock-svg" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="28" fill="none" stroke="#D4AC3A" stroke-width="2.5"/>
+            <line x1="32" y1="32" x2="32" y2="10" stroke="#D4AC3A" stroke-width="2.5" stroke-linecap="round" id="cmin-s"/>
+            <line x1="32" y1="32" x2="46" y2="32" stroke="#E8D5A3" stroke-width="2" stroke-linecap="round" id="chour-s"/>
+            <circle cx="32" cy="32" r="3" fill="#D4AC3A"/>
+          </svg>
+          <div class="clock-info" id="cinfo-s">Press Show Secure to begin</div>
+        </div>
+        <div class="term" id="term-s">Click Show Secure to see what Eve faces with a large prime.</div>
+        <div class="atk-progress"><div class="atk-bar" id="bar-s" style="background:var(--unlocked)"></div></div>
+        <button class="abtn" onclick="runSecure()">Show Secure</button>
+      </div>
+      <!-- Bob -->
+      <div class="atk-person">
+        <svg class="char-svg" id="bob-s" viewBox="0 0 56 70"><use href="#bob-sym"/></svg>
+        <div class="atk-person-name">Bob</div>
+        <div class="atk-emotion" id="bob-em-s" style="color:var(--muted)">calm</div>
+        <div class="speech" id="bob-sp-s">Waiting...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>The takeaway:</strong> Security is a consequence of group size. Lagrange's theorem tells us the order of (Z/pZ)* is exactly p-1. A 2048-bit prime gives a group with ~10<sup>616</sup> elements. No computer running until the end of the universe could search that space.
+  </div>
+
+</div>
+<div class="page-nav">
+  <button class="nav-btn" onclick="goTo(3)">&#x2190; Demo</button>
+  <span class="page-indicator">5 / 6</span>
+  <button class="nav-btn primary" onclick="goTo(5)">Real World &#x2192;</button>
+</div>
+</div>
+
+<!-- ══════ PAGE 6: REAL WORLD ══════ -->
+<div class="page" id="page6">
+<div class="rw-inner">
+
+  <p class="section-tag">Why It Matters</p>
+  <h2>The Real World Impact</h2>
+
+  <div class="rw-quote">
+    "The security of the internet depends on a single mathematical fact: computing g<sup>k</sup> is easy, but finding k from g<sup>k</sup> is hard. That fact comes from group theory."
+  </div>
+
+  <p style="color:rgba(242,235,217,0.8);margin-bottom:1.5rem">Every time you shop online, message a friend, or log into a website, the Diffie-Hellman protocol (or its descendants) is protecting your data. Here is how the abstract algebra you studied connects to the real world.</p>
+
+  <div class="rw-grid">
+    <div class="rw-card">
+      <div class="rw-icon">🔐</div>
+      <h3>TLS/HTTPS</h3>
+      <p>Every https connection uses a key exchange based on DH or ECDH (elliptic curve variant). When you see the padlock in your browser, this protocol ran in milliseconds.</p>
+    </div>
+    <div class="rw-card">
+      <div class="rw-icon">💬</div>
+      <h3>Signal / WhatsApp</h3>
+      <p>End-to-end encryption in modern messaging apps uses the Double Ratchet algorithm, which combines DH key exchange with symmetric encryption for forward secrecy.</p>
+    </div>
+    <div class="rw-card">
+      <div class="rw-icon">💳</div>
+      <h3>Financial Systems</h3>
+      <p>Credit card transactions, banking APIs, and cryptocurrency wallets all rely on DLP-based cryptography. Your payment data is protected by Lagrange's theorem.</p>
+    </div>
+    <div class="rw-card">
+      <div class="rw-icon">🛰️</div>
+      <h3>SSH &amp; VPN</h3>
+      <p>Secure shell connections and virtual private networks use DH for the initial handshake to establish session keys. Every time you SSH into a server, this math runs.</p>
+    </div>
+    <div class="rw-card">
+      <div class="rw-icon">⚡</div>
+      <h3>Elliptic Curves</h3>
+      <p>Modern systems use ECDH: DH on elliptic curve groups instead of (Z/pZ)*. Smaller keys, same hardness. The group theory is identical, just a different group.</p>
+    </div>
+    <div class="rw-card">
+      <div class="rw-icon">🔮</div>
+      <h3>Post-Quantum</h3>
+      <p>Quantum computers could break DLP. NIST has standardized post-quantum algorithms. The math shifts from DLP to lattice problems, but the group theory remains central.</p>
+    </div>
+  </div>
+
+  <!-- TIMELINE -->
+  <h3 style="margin-top:2rem;color:var(--gold-light)">A Brief History</h3>
+  <div class="rw-timeline">
+    <div class="tl-item">
+      <div class="tl-year">1976</div>
+      <div class="tl-dot"></div>
+      <div class="tl-content">
+        <div class="tl-title">Diffie &amp; Hellman publish "New Directions in Cryptography"</div>
+        <div class="tl-desc">The paper that invented public-key cryptography. Introduced the key exchange and the DLP.</div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-year">1977</div>
+      <div class="tl-dot"></div>
+      <div class="tl-content">
+        <div class="tl-title">RSA invented</div>
+        <div class="tl-desc">Rivest, Shamir, Adleman build on the same hardness assumptions with a different mathematical structure.</div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-year">1985</div>
+      <div class="tl-dot"></div>
+      <div class="tl-content">
+        <div class="tl-title">Elliptic Curve Cryptography proposed</div>
+        <div class="tl-desc">Koblitz and Miller independently propose using elliptic curve groups. Smaller keys, same security.</div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-year">1994</div>
+      <div class="tl-dot"></div>
+      <div class="tl-content">
+        <div class="tl-title">Shor's algorithm threatens DLP</div>
+        <div class="tl-desc">Peter Shor shows a quantum computer could solve DLP in polynomial time. The race for post-quantum crypto begins.</div>
+      </div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-year">2022</div>
+      <div class="tl-dot"></div>
+      <div class="tl-content">
+        <div class="tl-title">NIST standardizes post-quantum algorithms</div>
+        <div class="tl-desc">The next generation of cryptography. Group theory still central, but now over lattices and other structures.</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:2rem;padding:1.5rem;background:rgba(184,134,11,0.1);border:1px solid rgba(184,134,11,0.2);text-align:center;">
+    <p style="font-family:'Playfair Display',serif;font-size:1.15rem;font-style:italic;color:rgba(242,235,217,0.9)">
+      Lagrange's theorem. Cyclic groups. Quotient groups. Homomorphisms.<br>
+      These are not just theorems in a math class.<br>
+      They are the reason the internet is safe.
+    </p>
+  </div>
+
+</div>
+<div class="page-nav">
+  <button class="nav-btn" onclick="goTo(4)">&#x2190; Attack</button>
+  <span class="page-indicator">6 / 6</span>
+  <button class="nav-btn" onclick="goTo(0)">Back to Start</button>
+</div>
+</div>
+
+<script>
+// ── PAGES ──
+const pages=document.querySelectorAll('.page');
+const dots=document.querySelectorAll('.nav-dot');
+let cur=0;
+function goTo(n){
+  pages[cur].classList.remove('active');
+  dots[cur].classList.remove('active');
+  cur=n;
+  pages[cur].classList.add('active');
+  dots[cur].classList.add('active');
+  pages[cur].scrollTop=0;
+}
+
+// ── MATH ──
+function modPow(base,exp,mod){
+  base=BigInt(base);exp=BigInt(exp);mod=BigInt(mod);
+  let r=1n;base%=mod;
+  while(exp>0n){if(exp&1n)r=r*base%mod;exp>>=1n;base=base*base%mod;}
+  return r;
+}
+function vals(){
+  return{
+    p:parseInt(document.getElementById('pp').value)||23,
+    g:parseInt(document.getElementById('gg').value)||5,
+    a:parseInt(document.getElementById('aa').value)||6,
+    b:parseInt(document.getElementById('bb').value)||15,
+  };
+}
+
+// ── LIVE UPDATE ──
+function liveUpdate(){
+  const{p,g}=vals();
+  document.getElementById('sp').textContent=p;
+  document.getElementById('sg').textContent=g;
+  document.getElementById('bobP').textContent=p;
+  document.getElementById('bobG').textContent=g;
+  ['Aval','Ashared','Bval','Bshared'].forEach(id=>{
+    document.getElementById(id).innerHTML='press Exchange Keys';
+    document.getElementById(id).classList.remove('lit');
+  });
+  document.getElementById('sA').textContent='?';
+  document.getElementById('sB').textContent='?';
+  document.getElementById('eveVal').textContent='Waiting for exchange...';
+  document.getElementById('sbox').classList.remove('vis');
+  setChar('alice-demo','');
+  setChar('bob-demo','');
+  setLock(false);
+}
+
+// ── CHARACTER STATE ──
+function setChar(id,state){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.className='char-svg '+state;
+}
+function setCharLg(id,state){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.className='char-svg-lg '+state;
+}
+function setEmotion(emId,text,color){
+  const el=document.getElementById(emId);
+  if(el){el.textContent=text;el.style.color=color;}
+}
+function setSpeech(spId,text){
+  const el=document.getElementById(spId);
+  if(el)el.textContent=text;
+}
+
+// ── KEY ANIMATION ──
+// Alice on RIGHT, Bob on LEFT
+// Alice's key (gold key-a) starts at RIGHT edge, flies to LEFT (to Bob)
+// Bob's key (brown key-b) starts at LEFT edge, flies to RIGHT (to Alice)
+function animateKeys(){
+  const arena=document.getElementById('keyArena');
+  const kA=document.getElementById('keyAlice');
+  const kB=document.getElementById('keyBob');
+  const w=arena.offsetWidth;
+
+  // Reset: kA at right, kB at left
+  kA.style.transition='none';kB.style.transition='none';
+  kA.style.right='4px';kA.style.left='auto';kA.style.opacity='0';
+  kB.style.left='4px';kB.style.right='auto';kB.style.opacity='0';
+
+  setTimeout(()=>{
+    // Show both
+    kA.style.opacity='1';kB.style.opacity='1';
+    // kA flies left (Alice's key to Bob): change from right-anchored to left-anchored
+    kA.style.transition='none';
+    kA.style.right='auto';
+    kA.style.left=(w-36)+'px';
+    kB.style.left='4px';
+
+    setTimeout(()=>{
+      kA.style.transition='left 0.95s ease-in-out';
+      kB.style.transition='left 0.95s ease-in-out';
+      kA.style.left='4px';          // flies left to Bob
+      kB.style.left=(w-36)+'px';    // flies right to Alice
+    },30);
+  },60);
+
+  setTimeout(()=>{
+    kA.style.opacity='0';
+    kB.style.opacity='0';
+  },1100);
+}
+
+// ── EXCHANGE ──
+function doExchange(){
+  const{p,g,a,b}=vals();
+  const A=modPow(g,a,p),B=modPow(g,b,p);
+  const AS=modPow(B,a,p),BS=modPow(A,b,p);
+
+  animateKeys();
+
+  // Characters react: both wave
+  setChar('alice-demo','peaceful');
+  setChar('bob-demo','peaceful');
+
+  setTimeout(()=>{
+    document.getElementById('Aval').innerHTML=`${g}<sup>${a}</sup> mod ${p} = ${A}`;
+    document.getElementById('Ashared').innerHTML=`${B}<sup>${a}</sup> mod ${p} = ${AS}`;
+    document.getElementById('Bval').innerHTML=`${g}<sup>${b}</sup> mod ${p} = ${B}`;
+    document.getElementById('Bshared').innerHTML=`${A}<sup>${b}</sup> mod ${p} = ${BS}`;
+    document.getElementById('sA').textContent=A.toString();
+    document.getElementById('sB').textContent=B.toString();
+    document.getElementById('eveVal').textContent=
+      `p=${p}, g=${g}\nA=${A}, B=${B}\n\nNeeds k: g\u1d4f mod ${p} = ${A}\nThis is the DLP.`;
+    const match=AS===BS;
+    document.getElementById('sval').textContent=AS.toString();
+    document.getElementById('sstat').textContent=match?'✓ Alice and Bob agree':'✗ Mismatch, check parameters';
+    document.getElementById('sstat').style.color=match?'var(--unlocked)':'var(--locked)';
+    document.getElementById('sbox').classList.add('vis');
+    ['Ashared','Bshared'].forEach(id=>document.getElementById(id).classList.add('lit'));
+    setLock(match);
+    if(match){setChar('alice-demo','happy');setChar('bob-demo','happy');}
+  },1100);
+}
+
+// ── LOCK ──
+let lockOpen=false;
+function setLock(open){
+  lockOpen=open;
+  document.getElementById('ls').style.transform=open?'translateY(-12px) rotate(-18deg)':'';
+  document.getElementById('lb').style.fill=open?'#2E7D32':'#2C1A0E';
+  document.getElementById('lstat').style.color=open?'var(--unlocked)':'var(--locked)';
+  document.getElementById('lstat').textContent=open?'UNLOCKED':'LOCKED';
+}
+function toggleLock(){setLock(!lockOpen);}
+
+// ── CLOCK ──
+function startClock(minId,hourId,fast){
+  let a=0,h=0;
+  const speed=fast?28:1.5;
+  return setInterval(()=>{
+    a=(a+speed)%360;h=(h+speed/12)%360;
+    const rad=Math.PI/180;
+    document.getElementById(minId).setAttribute('x2',32+22*Math.sin(a*rad));
+    document.getElementById(minId).setAttribute('y2',32-22*Math.cos(a*rad));
+    document.getElementById(hourId).setAttribute('x2',32+14*Math.sin(h*rad));
+    document.getElementById(hourId).setAttribute('y2',32-14*Math.cos(h*rad));
+  },50);
+}
+
+// ── INSECURE ATTACK ──
+let clockI=null;
+function runInsecure(){
+  if(clockI)clearInterval(clockI);
+  clockI=startClock('cmin-i','chour-i',true);
+  document.getElementById('cinfo-i').textContent='Searching fast...';
+
+  // Scared
+  setChar('alice-i','scared');setChar('bob-i','scared');
+  setEmotion('alice-em-i','scared','var(--locked)');
+  setEmotion('bob-em-i','scared','var(--locked)');
+  setSpeech('alice-sp-i','Eve is searching!');
+  setSpeech('bob-sp-i','She will find it!');
+  setChar('eve-i','');
+  setEmotion('eve-em-i','hunting...','var(--gold-pale)');
+  setSpeech('eve-sp-i','Trying k=1, k=2...');
+
+  const{p,g,a}=vals();
+  const A=modPow(g,a,p);
+  document.getElementById('term-i').innerHTML=
+    `Target: g<sup>k</sup> mod ${p} = ${A}<br>Group order = ${p-1} (Lagrange)<br>Brute force: trying every k...`;
+  document.getElementById('bar-i').style.width='0%';
+
+  const t0=performance.now();
+  let k=1;
+  function step(){
+    const chunk=Math.min(3,p-k);
+    for(let i=0;i<chunk;i++,k++){
+      if(modPow(g,k,p)===A){
+        const ms=(performance.now()-t0).toFixed(2);
+        clearInterval(clockI);
+        document.getElementById('cinfo-i').textContent=`Cracked in ${ms}ms!`;
+        document.getElementById('bar-i').style.width='100%';
+
+        // Eve wins
+        setChar('eve-i','evil');
+        setEmotion('eve-em-i','CRACKED IT','#FF6B6B');
+        setSpeech('eve-sp-i',`k = ${k}! I win!`);
+
+        // Alice and Bob devastated
+        setChar('alice-i','scared');setChar('bob-i','scared');
+        setSpeech('alice-sp-i','We are compromised!');
+        setSpeech('bob-sp-i','Small group is unsafe!');
+
+        document.getElementById('term-i').innerHTML=
+          `Target: g<sup>k</sup> mod ${p} = ${A}<br>`+
+          `Group order = ${p-1} (Lagrange)<br><br>`+
+          `k = ${k} &larr; FOUND in ${ms}ms<br>`+
+          `Tried: ${k} value(s)<br><br>`+
+          `Secret recovered. Group too small.`;
+        return;
+      }
+    }
+    const pct=Math.round((k/(p-1))*100);
+    document.getElementById('bar-i').style.width=pct+'%';
+    document.getElementById('cinfo-i').textContent=`Trying k=${k} (${pct}%)`;
+    setSpeech('eve-sp-i',`Trying k=${k}...`);
+    if(k<p)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+// ── SECURE ──
+let clockS=null,fakeIntvl=null;
+function runSecure(){
+  if(clockS)clearInterval(clockS);
+  clockS=startClock('cmin-s','chour-s',false);
+  document.getElementById('cinfo-s').textContent='Running... for 10⁶⁰⁴ seconds';
+
+  // Alice and Bob peaceful
+  setChar('alice-s','peaceful');setChar('bob-s','peaceful');
+  setEmotion('alice-em-s','peaceful','var(--unlocked)');
+  setEmotion('bob-em-s','peaceful','var(--unlocked)');
+  setSpeech('alice-sp-s','We are safe!');
+  setSpeech('bob-sp-s','Large group protects us!');
+
+  // Eve frustrated
+  setChar('eve-s','frustrated');
+  setEmotion('eve-em-s','frustrated','#FF6B6B');
+  setSpeech('eve-sp-s','I need 10⁶⁰⁴ seconds...');
+
+  // Tiny fake progress bar
+  let fp=0;
+  if(fakeIntvl)clearInterval(fakeIntvl);
+  fakeIntvl=setInterval(()=>{
+    fp=Math.min(fp+0.05,0.25);
+    document.getElementById('bar-s').style.width=fp+'%';
+  },200);
+
+  document.getElementById('term-s').innerHTML=
+    `Prime p = 2<sup>31</sup> - 1 = 2,147,483,647<br>`+
+    `Group order = 2,147,483,646 (Lagrange)<br><br>`+
+    `Real 2048-bit prime: order &asymp; 10<sup>616</sup><br>`+
+    `At 10<sup>12</sup> attempts/sec: ~10<sup>604</sup> sec<br>`+
+    `Age of universe: ~4 &times; 10<sup>17</sup> sec<br><br>`+
+    `Eve cannot finish in any practical timeframe.<br>`+
+    `Alice and Bob are completely safe.`;
+
+  setTimeout(()=>setSpeech('eve-sp-s',"I've been searching forever..."),4000);
+  setTimeout(()=>{setSpeech('eve-sp-s',"I give up. This is impossible.");setChar('eve-s','frustrated');},9000);
+}
+
+liveUpdate();
+</script>
+</body>
+</html>
